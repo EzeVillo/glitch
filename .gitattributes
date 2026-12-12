@@ -1,0 +1,2 @@
+# Android scripts: a CRLF checkout would break them on the tablet.
+*.sh text eol=lf
