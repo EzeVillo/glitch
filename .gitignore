@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.glitch-hook-keys.log
+events.log
+events.log.1
+screen-*.png
+tablet/build/
+.glitch-key
+capturas/
+glitch-state.json
+glitch-state.tmp
+pending-events.jsonl
+pending-events.replaying
