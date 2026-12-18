@@ -1,82 +1,84 @@
 # Glitch
 
-Una mascota que vive en una tablet vieja al lado de la PC y muestra qué están haciendo mis agentes de código: Claude Code, Codex, Cursor y GitHub Copilot.
+**English** · [Español](README.es.md)
+
+A pet that lives on an old tablet next to my PC and shows what my coding agents are doing: Claude Code, Codex, Cursor and GitHub Copilot.
 
 ![Glitch](tablet/assets/base.jpg)
 
-> Es un proyecto personal, hecho a medida de mi PC con Windows 11 y de una LG G Pad 7.0 (V400) con Android 5.0.2. Está publicado como documentación y para tenerlo versionado, no como un producto listo para instalar.
+> This is a personal project, built for my Windows 11 PC and an LG G Pad 7.0 (V400) running Android 5.0.2. It's published as documentation and to keep it under version control, not as a ready-to-install product.
 
-## Qué hace
+## What it does
 
-- **Muestra el estado:** disponible, trabajando, requiere tu atención, en segundo plano, terminado o desconectado. Avisa con un sonido cuando un agente termina o te necesita.
-- **Responde permisos y preguntas** desde la tablet. Las teclas de volumen también aprueban o rechazan.
-- **Lista los chats** activos y recién terminados, y trae al frente en la PC el que toques.
-- **Muestra la cuota de uso** de cada agente como anillos.
-- **Maneja la PC:** abre apps de una lista fija, cierra las que más memoria usan y la bloquea con «Me voy».
+- **Shows the status:** available, working, needs your attention, in the background, done or disconnected. It plays a sound when an agent finishes or needs you.
+- **Answers permission requests and questions** from the tablet. The volume keys also approve or deny.
+- **Lists the chats** that are active or just finished, and brings the one you tap to the front on the PC.
+- **Shows each agent's usage quota** as rings.
+- **Controls the PC:** opens apps from a fixed list, closes the ones using the most memory and locks it with "I'm leaving".
 
-## Cómo funciona
+## How it works
 
 ```text
-agente ──hook──> report.py / ask.py ──> server.py (PC, puerto 4747) <──Wi-Fi── app de la tablet
+agent ──hook──> report.py / ask.py ──> server.py (PC, port 4747) <──Wi-Fi── tablet app
 ```
 
-1. Cada agente ejecuta un hook por evento. `report.py` manda sólo metadatos del estado; `ask.py` espera la respuesta a un permiso.
-2. `server.py` junta las sesiones y decide qué mostrar. También lee los archivos locales de los agentes para detectar los turnos que terminan sin avisar por hook.
-3. La tablet consulta `/state` y dibuja la mascota. Encuentra la PC con un aviso UDP en el puerto 4748.
+1. Each agent runs a hook on every event. `report.py` sends only status metadata; `ask.py` waits for the answer to a permission request.
+2. `server.py` gathers the sessions and decides what to show. It also reads the agents' local files to catch turns that end without notifying through a hook.
+3. The tablet polls `/state` and draws the pet. It finds the PC through a UDP broadcast on port 4748.
 
-| Archivo | Para qué |
+| File | Purpose |
 | --- | --- |
-| `server.py` | Bus de estado y API para la tablet |
-| `report.py`, `ask.py` | Hooks de los agentes |
-| `prompts.py` | Permisos y preguntas pendientes |
-| `claude_interrupts.py`, `codex_completion.py`, `cursor_completion.py` | Fin de turno leído de archivos y logs locales |
-| `quota.py`, `copilot_quota.py` | Cuotas de uso |
-| `session_titles.py`, `chat_links.py` | Título de cada chat y enlace para abrirlo |
-| `pc_actions.py`, `launcher.py`, `task_manager.py`, `icons.py` | Ventanas, apps e íconos de Windows |
-| `glitch.html` | Versión web de la mascota, en `http://127.0.0.1:4747/` |
-| `tablet/` | App Android nativa en Java y scripts de carga de la batería |
+| `server.py` | Status bus and API for the tablet |
+| `report.py`, `ask.py` | Agent hooks |
+| `prompts.py` | Pending permission requests and questions |
+| `claude_interrupts.py`, `codex_completion.py`, `cursor_completion.py` | End of turn, read from local files and logs |
+| `quota.py`, `copilot_quota.py` | Usage quotas |
+| `session_titles.py`, `chat_links.py` | Each chat's title and a link to open it |
+| `pc_actions.py`, `launcher.py`, `task_manager.py`, `icons.py` | Windows windows, apps and icons |
+| `glitch.html` | Web version of the pet, at `http://127.0.0.1:4747/` |
+| `tablet/` | Native Android app in Java and battery charging scripts |
 
-## Instalación
+## Installation
 
-En la PC hace falta Windows y Python 3. El servidor y los hooks usan sólo la biblioteca estándar.
+The PC needs Windows and Python 3. The server and the hooks use only the standard library.
 
-`install_hooks.py` **reemplaza** los hooks que ya haya en `~/.claude/settings.json`, `~/.cursor/hooks.json` y `~/.codex/hooks.json`. Conviene hacer una copia antes. Las rutas del proyecto y de Python no pueden tener espacios.
+`install_hooks.py` **replaces** any hooks already in `~/.claude/settings.json`, `~/.cursor/hooks.json` and `~/.codex/hooks.json`. Make a backup first. The project and Python paths can't contain spaces.
 
 ```powershell
 python install_hooks.py
 ```
 
-Para que el servidor arranque al iniciar sesión, sin ventana:
+To start the server at sign-in, without a window:
 
 ```powershell
 .\install_task.ps1
 ```
 
-La app se compila sin Gradle, con el SDK de Android y un JDK. Las versiones y rutas se ajustan al principio de `tablet/build.ps1`, que también llama a Python en `C:\Python314`.
+The app builds without Gradle, using the Android SDK and a JDK. Versions and paths are set at the top of `tablet/build.ps1`, which also calls Python in `C:\Python314`.
 
 ```powershell
 .\tablet\build.ps1
 adb install -r tablet\build\glitch-kiosk.apk
 ```
 
-La tablet necesita la clave que el servidor crea en `.glitch-key` la primera vez que arranca:
+The tablet needs the key the server creates in `.glitch-key` the first time it starts:
 
 ```powershell
 adb push .glitch-key /sdcard/glitch-key.txt
 ```
 
-Si no encuentra la PC sola, la IP se puede fijar en `/sdcard/glitch-host.txt`.
+If it can't find the PC on its own, the IP can be set in `/sdcard/glitch-host.txt`.
 
-`tablet/glitch-charge.sh` mantiene la batería entre 50 % y 70 %. Necesita root y sólo se probó en la V400.
+`tablet/glitch-charge.sh` keeps the battery between 50% and 70%. It needs root and has only been tested on the V400.
 
-## Seguridad
+## Security
 
-Pensado para una red doméstica de confianza; no hay que exponerlo a internet.
+Designed for a trusted home network; don't expose it to the internet.
 
-- El servidor escucha en toda la red local, por HTTP sin cifrar.
-- Responder permisos, ver comandos y manejar la PC requiere la clave de `.glitch-key`.
-- Sin clave, cualquiera en la red puede leer el estado y el título de los chats en `/state`, y mandar eventos a `/event`.
-- La clave, los registros y el estado guardado están en `.gitignore`: contienen títulos de chats y otros datos locales.
+- The server listens on the whole local network, over unencrypted HTTP.
+- Answering permission requests, seeing commands and controlling the PC require the key in `.glitch-key`.
+- Without the key, anyone on the network can read the status and chat titles at `/state`, and send events to `/event`.
+- The key, the logs and the saved state are in `.gitignore`: they contain chat titles and other local data.
 
 ## Tests
 
