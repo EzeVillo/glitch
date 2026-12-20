@@ -28,8 +28,7 @@ APPS = [
      "exes": ("idea64.exe",)},
     {"id": "docker", "label": "Docker", "start": r"Docker Desktop", "exes": ("docker desktop.exe",)},
     {"id": "postman", "label": "Postman", "start": r"Postman", "exes": ("postman.exe",)},
-    {"id": "terminal", "label": "Terminal", "start": r"Microsoft\.WindowsTerminal_[^!]+!App",
-     "exes": ("windowsterminal.exe",)},
+    {"id": "villotty", "label": "Villotty", "start": r"com\.villotty\.app", "exes": ("villotty.exe",)},
     {"id": "dbeaver", "label": "DBeaver", "start": r"DBeaver", "exes": ("dbeaver.exe",)},
 ]
 BY_ID = {app["id"]: app for app in APPS}

@@ -1315,6 +1315,11 @@ class AskHookTests(unittest.TestCase):
         apps.append((5, 40, "GitHub Copilot"))
         table[40] = (1, "github.exe")
         self.assertEqual(pc_actions.pick_by_app(apps, table, "copilot", []), 5)
+        # Villotty wins over Windows Terminal for an agent's CLI.
+        terminals = windows + [(6, 50, "Villotty")]
+        table[50] = (1, "Villotty.exe")
+        self.assertEqual(pc_actions.pick_by_app(terminals, table, "claude", []), 6)
+        self.assertEqual(pc_actions.pick_by_app(terminals, table, "cursor-cli", []), 6)
 
 
 class LauncherTests(unittest.TestCase):

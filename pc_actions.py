@@ -357,15 +357,16 @@ def focus(hwnd):
 
 
 # When a chat has not said where it lives yet: the apps each agent usually runs in.
+# The CLIs run in a terminal: Villotty first, then Windows Terminal.
 AGENT_APPS = {
     "cursor": ("cursor.exe",),
     # Cursor's CLI runs in a terminal, or under the agent that delegated to it.
-    "cursor-cli": ("windowsterminal.exe", "code.exe", "cursor.exe", "claude.exe"),
-    "claude": ("claude.exe", "windowsterminal.exe", "code.exe", "cursor.exe"),
+    "cursor-cli": ("villotty.exe", "windowsterminal.exe", "code.exe", "cursor.exe", "claude.exe"),
+    "claude": ("claude.exe", "villotty.exe", "windowsterminal.exe", "code.exe", "cursor.exe"),
     # The Codex desktop app is ChatGPT.exe (package OpenAI.Codex); codex.exe is its engine.
-    "codex": ("chatgpt.exe", "codex.exe", "windowsterminal.exe", "code.exe"),
+    "codex": ("chatgpt.exe", "codex.exe", "villotty.exe", "windowsterminal.exe", "code.exe"),
     # The GitHub Copilot desktop app is github.exe; the CLI runs in a terminal.
-    "copilot": ("github.exe", "windowsterminal.exe", "code.exe"),
+    "copilot": ("github.exe", "villotty.exe", "windowsterminal.exe", "code.exe"),
 }
 
 
