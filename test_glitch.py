@@ -1343,6 +1343,19 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(launcher.pick_entry(self.ENTRIES, launcher.BY_ID["cursor"]["start"]), "Anysphere.Cursor")
         self.assertEqual(launcher.pick_entry(self.ENTRIES, launcher.BY_ID["postman"]["start"]), "")
 
+    def test_renamed_apps_are_found_by_id(self):
+        # As Get-StartApps listed them on 2026-12-23: Claude's package has a publisher
+        # prefix, and Cursor's entry is called "Grok Build".
+        entries = [
+            ("Claude", "AnthropicPBC.Claude_fnn82j28hfe8t!Claude"),
+            ("Grok Bot", "com.anysphere.sand"),
+            ("Grok Build", "Anysphere.Cursor"),
+        ]
+        for app, _, aumid in (("claude", *entries[0]), ("cursor", *entries[2])):
+            self.assertEqual(launcher.pick_entry(entries, launcher.BY_ID[app]["start"]), aumid)
+        self.assertEqual(launcher.pick_entry([("Claude", "Claude_pzs8sxrjxfjjc!Claude")],
+                                             launcher.BY_ID["claude"]["start"]), "Claude_pzs8sxrjxfjjc!Claude")
+
     def test_open_brings_forward_an_open_app(self):
         windows = [(1, 10, "glitch - Visual Studio Code"), (2, 20, "Postman")]
         table = {10: (1, "Code.exe"), 20: (1, "Postman.exe")}

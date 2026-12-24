@@ -1,7 +1,7 @@
 ﻿param(
     [string]$SdkRoot = "$env:LOCALAPPDATA\Android\Sdk",
     [string]$BuildToolsVersion = "36.1.0",
-    [string]$JdkBin = "$env:USERPROFILE\.jdks\ms-21.0.9\bin"
+    [string]$JdkBin = "$env:JAVA_HOME\bin"
 )
 
 $ErrorActionPreference = "Stop"

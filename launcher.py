@@ -18,10 +18,10 @@ import pc_actions
 # id, label on the tablet, Start menu entry (a regex matched in full against the
 # entry's name or its id), and the programs whose windows are the app.
 APPS = [
-    {"id": "claude", "label": "Claude", "start": r"Claude_[^!]+!Claude", "exes": ("claude.exe",)},
+    {"id": "claude", "label": "Claude", "start": r"(AnthropicPBC\.)?Claude_[^!]+!Claude", "exes": ("claude.exe",)},
     # The Codex desktop app is listed as "ChatGPT"; its package is OpenAI.Codex.
     {"id": "codex", "label": "Codex", "start": r"OpenAI\.Codex_[^!]+!App", "exes": ("chatgpt.exe",)},
-    {"id": "cursor", "label": "Cursor", "start": r"Cursor", "exes": ("cursor.exe",)},
+    {"id": "cursor", "label": "Cursor", "start": r"Cursor|Anysphere\.Cursor", "exes": ("cursor.exe",)},
     {"id": "copilot", "label": "Copilot", "start": r"com\.github\.githubapp", "exes": ("github.exe",)},
     {"id": "vscode", "label": "VS Code", "start": r"Visual Studio Code", "exes": ("code.exe",)},
     {"id": "intellij", "label": "IntelliJ", "start": r"IntelliJ IDEA( Ultimate| Community Edition)?( [\d.]+)?",
