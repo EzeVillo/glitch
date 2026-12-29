@@ -4,7 +4,9 @@
 
 A pet that lives on an old tablet next to my PC and shows what my coding agents are doing: Claude Code, Codex, Cursor and GitHub Copilot.
 
-![Glitch](tablet/assets/base.jpg)
+![Glitch asks for permission to run a command, gets approved from the tablet, asks a question and shows when the agent is done](docs/demo-en.gif)
+
+<sub>Drawn on the PC with the tablet app's own code, using a sample chat. The app's interface is in Spanish.</sub>
 
 > This is a personal project, built for my Windows 11 PC and an LG G Pad 7.0 (V400) running Android 5.0.2. It's published as documentation and to keep it under version control, not as a ready-to-install product.
 
