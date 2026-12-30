@@ -1394,6 +1394,17 @@ class LauncherTests(unittest.TestCase):
         self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
         self.assertIn(b"IEND", data)
 
+    def test_missing_icons_are_read_again_soon_after_startup(self):
+        with patch.dict(launcher.ICONS, {}, clear=True):
+            waits = launcher.icon_waits()
+            self.assertEqual([next(waits) for _ in range(3)], [15, 30, 60])
+            for _ in range(10):
+                last = next(waits)
+            self.assertEqual(last, launcher.ICON_REFRESH)
+        full = {app["id"]: ("v", b"png") for app in launcher.APPS}
+        with patch.dict(launcher.ICONS, full, clear=True):
+            self.assertEqual(next(launcher.icon_waits()), launcher.ICON_REFRESH)
+
     def test_icons_are_listed_by_version(self):
         with patch.dict(launcher.ICONS, {"claude": ("abc123", b"png")}, clear=True):
             listed = {app["id"]: app["icon"] for app in launcher.listing()}

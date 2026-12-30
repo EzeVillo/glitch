@@ -41,6 +41,7 @@ CREATE_NO_WINDOW = 0x08000000
 # id -> (version, PNG). The tablet downloads an icon again only when its version changes.
 ICONS = {}
 ICON_REFRESH = 3600
+ICON_RETRY = 15
 
 
 def listing():
@@ -139,12 +140,26 @@ def focus_when_shown(exes, wait=60.0):
             return
 
 
+def icon_waits():
+    """Seconds to wait after each reading. Right after Windows starts, the Start menu may
+    not answer yet: while an icon is missing it is read again soon, then less and less
+    often, since the app may simply not be installed."""
+    retry = ICON_RETRY
+    while True:
+        if all(app["id"] in ICONS for app in APPS):
+            yield ICON_REFRESH
+        else:
+            yield retry
+            retry = min(retry * 2, ICON_REFRESH)
+
+
 def warm():
     """Read the Start menu and the icons at startup, so the first tap is quick, and
     again every hour, so an update's new icon reaches the tablet."""
     def loop():
+        waits = icon_waits()
         while True:
             refresh_icons()
-            time.sleep(ICON_REFRESH)
+            time.sleep(next(waits))
 
     threading.Thread(target=loop, name="start-menu", daemon=True).start()
