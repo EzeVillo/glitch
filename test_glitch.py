@@ -1105,7 +1105,7 @@ class TabletPromptTests(unittest.TestCase):
         server.ORIGINS.clear()
         server.ACKED.clear()
         server.NATIVE_TITLES.clear()
-        server.AWAY["since"] = None
+        server.AWAY.update(since=None, locked=False)
         self.idle = patch.object(server.pc_actions, "idle_seconds", return_value=0.0)
         self.idle.start()
         self.focus = patch.object(server.pc_actions, "focus_session", return_value=True)
@@ -1240,12 +1240,35 @@ class TabletPromptTests(unittest.TestCase):
         server.AWAY["since"] = server.time.time()
         self.assertIn("id", self.ask(source="copilot", session="c"))
 
-    def test_away_ends_when_the_pc_is_used_again(self):
-        with patch.object(server.time, "time", return_value=1000):
-            server.AWAY["since"] = 1000
-            self.assertTrue(server.view(private=True)["away"])
-        with patch.object(server.time, "time", return_value=1000 + server.AWAY_GRACE + 1):
-            self.assertFalse(server.view(private=True)["away"])
+    def away_at(self, now, locked, idle=120.0):
+        with patch.object(server.time, "time", return_value=now), \
+                patch.object(server.monitor, "session_locked", return_value=locked), \
+                patch.object(server.pc_actions, "idle_seconds", return_value=idle):
+            return server.view(private=True)["away"]
+
+    def leave_at(self, now):
+        with patch.object(server.time, "time", return_value=now), patch.object(server.pc_actions, "lock"):
+            server.action({"action": "away"})
+
+    def test_away_ends_as_soon_as_the_pc_is_unlocked(self):
+        self.leave_at(1000)
+        self.assertTrue(self.away_at(1000.2, locked=False))  # Windows has not locked it yet.
+        self.assertTrue(self.away_at(1001, locked=True))
+        # Unlocked and straight to the tablet, without touching the PC again.
+        self.assertFalse(self.away_at(1003, locked=False))
+        # Leaving again waits for the new lock.
+        self.leave_at(1010)
+        self.assertTrue(self.away_at(1010.2, locked=False))
+
+    def test_away_lasts_while_the_pc_is_locked(self):
+        self.leave_at(1000)
+        self.assertTrue(self.away_at(1001, locked=True))
+        # The mouse moved on the lock screen.
+        self.assertTrue(self.away_at(4600, locked=True, idle=0.0))
+
+    def test_away_ends_if_the_pc_never_locks(self):
+        self.leave_at(1000)
+        self.assertFalse(self.away_at(1000 + server.AWAY_GRACE + 1, locked=False))
 
     def test_answer_at_pc_skips_and_takes_you_to_the_chat(self):
         prompt_id = self.ask(origin={"pids": [42], "console": 0})["id"]

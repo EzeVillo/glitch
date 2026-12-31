@@ -61,7 +61,7 @@ PROMPTS = Prompts()
 ORIGINS = {}
 # sid -> the attention (its "updated") the user already took to the PC.
 ACKED = {}
-AWAY = {"since": None}
+AWAY = {"since": None, "locked": False}
 
 # How long a request waits on the tablet. The hooks are installed with a bit more.
 ASK_TIMEOUT = 600
@@ -74,8 +74,8 @@ PRESENT_IDLE = 60
 LATE_ATTENTION = 2.5
 # Housekeeping tools of the Copilot app that ask the hook but never the user.
 QUIET_TOOLS = {"rename_session", "report_intent", "update_todo"}
-# After "Me voy", the first input this long after locking means you are back.
-AWAY_GRACE = 15
+# After "Me voy", how long Windows may take to lock the PC.
+AWAY_GRACE = 5
 TOOL_NAMES = {
     "bash": "Ejecutar un comando",
     "powershell": "Ejecutar un comando",
@@ -647,11 +647,14 @@ def withdraw_answered(sid, event, tool, digest, now):
 
 
 def is_away(now):
-    """After "Me voy" until the PC is used again. Call with LOCK held."""
+    """After "Me voy" until the PC is unlocked. Call with LOCK held."""
     since = AWAY["since"]
     if since is None:
         return False
-    if now - since > AWAY_GRACE and pc_actions.idle_seconds() < 3:
+    if monitor.session_locked():
+        AWAY["locked"] = True
+        return True
+    if AWAY["locked"] or now - since > AWAY_GRACE:
         AWAY["since"] = None
         return False
     return True
@@ -959,7 +962,7 @@ def action(body):
         return None if bring_chat(item["id"], origin, hints, item["source"]) else "not focused"
     if name == "away":
         with LOCK:
-            AWAY["since"] = time.time()
+            AWAY.update(since=time.time(), locked=False)
         pc_actions.lock()
         return None
     if name == "open":
