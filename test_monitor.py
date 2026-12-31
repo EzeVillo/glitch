@@ -107,6 +107,12 @@ class PipeTest(unittest.TestCase):
                 pipe.send(b"x")
 
 
+class LockTest(unittest.TestCase):
+    def test_the_lock_screen_counts_before_a_key_is_pressed(self):
+        with mock.patch.object(monitor, "session_locked", lambda: True):
+            self.assertTrue(monitor.locked())
+
+
 class StallTest(unittest.TestCase):
     def test_frames_never_shown(self):
         stats = monitor.Stats()

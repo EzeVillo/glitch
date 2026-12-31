@@ -118,8 +118,28 @@ def picture(options):
     return index
 
 
+def session_locked():
+    """Whether the session is locked, also while the lock screen only shows the time: until a key
+    is pressed, that is still on the user's desktop."""
+    wts = ctypes.WinDLL("wtsapi32")
+    wts.WTSQuerySessionInformationW.argtypes = [
+        ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+    wts.WTSFreeMemory.argtypes = [ctypes.c_void_p]
+    data, size = ctypes.c_void_p(), ctypes.c_ulong()
+    # This server, this session, WTSSessionInfoEx.
+    if not wts.WTSQuerySessionInformationW(None, 0xFFFFFFFF, 25, ctypes.byref(data), ctypes.byref(size)):
+        return False
+    try:
+        # Level, padding, session, state, flags (0: locked, 1: unlocked, -1: unknown).
+        return size.value >= 20 and struct.unpack("<i4xIii", ctypes.string_at(data, 20))[3] == 0
+    finally:
+        wts.WTSFreeMemory(data)
+
+
 def locked():
     """Whether Windows shows its lock screen (or an administrator prompt) and not the desktop."""
+    if session_locked():
+        return True
     user32 = ctypes.windll.user32
     user32.OpenInputDesktop.restype = ctypes.c_void_p
     desktop = user32.OpenInputDesktop(0, False, 1)
