@@ -41,6 +41,7 @@ final class MonitorView extends SurfaceView implements SurfaceHolder.Callback {
     private boolean dismissed;
     private boolean automatic;
     private long lookedAt;
+    private boolean cable;
     private volatile boolean wanted;
     private volatile long shownAt;
     private volatile boolean reached;
@@ -125,7 +126,8 @@ final class MonitorView extends SurfaceView implements SurfaceHolder.Callback {
             return;
         }
         lookedAt = now;
-        if (!tunnel()) {
+        cable = tunnel();
+        if (!cable) {
             dismissed = false;
             if (automatic && wanted && !reached) {
                 setWanted(false);
@@ -161,6 +163,11 @@ final class MonitorView extends SurfaceView implements SurfaceHolder.Callback {
 
     boolean wanted() {
         return wanted;
+    }
+
+    /** Whether it can be turned on: through Wi-Fi there is no monitor. */
+    boolean available() {
+        return cable;
     }
 
     /** Whether the picture is arriving. If not, the pet takes the screen back. */

@@ -329,8 +329,10 @@ final class CardLayer {
         boolean muted = Quiet.muted(view.getContext());
         float mx = x + 5f * (w + gap);
         boolean showing = monitor != null && monitor.wanted();
-        button(canvas, "monitor", "", mx, y, BUTTON_H, BUTTON_H, showing ? STYLE_PICKED : STYLE_NEUTRAL, !away);
-        drawScreen(canvas, mx + BUTTON_H / 2f, y + BUTTON_H / 2f, showing ? INK : CREAM);
+        boolean usable = !away && monitor != null && monitor.available();
+        button(canvas, "monitor", "", mx, y, BUTTON_H, BUTTON_H, showing ? STYLE_PICKED : STYLE_NEUTRAL, usable);
+        int ink = showing ? INK : CREAM;
+        drawScreen(canvas, mx + BUTTON_H / 2f, y + BUTTON_H / 2f, usable ? ink : ink & 0x00ffffff | 110 << 24);
         mx += BUTTON_H + gap;
         button(canvas, "mute", "", mx, y, BUTTON_H, BUTTON_H, muted ? STYLE_PICKED : STYLE_NEUTRAL, true);
         drawSpeaker(canvas, mx + BUTTON_H / 2f, y + BUTTON_H / 2f, 22f, muted ? INK : CREAM, muted);
@@ -1086,7 +1088,7 @@ final class CardLayer {
         }
         if ("monitor".equals(id)) {
             menuOpen = false;
-            if (monitor != null) {
+            if (monitor != null && monitor.available()) {
                 boolean on = !monitor.wanted();
                 monitor.turn(on);
                 PetModel.flash(on ? "Para apagarlo: tres dedos, 1 segundo" : "Monitor apagado");
