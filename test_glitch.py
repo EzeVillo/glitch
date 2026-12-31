@@ -1,5 +1,7 @@
+import http.client
 import json
 import os
+import socket
 import tempfile
 import threading
 import time
@@ -1259,6 +1261,83 @@ class TabletPromptTests(unittest.TestCase):
         started = server.time.monotonic()
         self.assertEqual(server.poll(prompt_id, 2.0)["status"], "answered")
         self.assertLess(server.time.monotonic() - started, 1.5)
+
+
+class CableTests(unittest.TestCase):
+    """What the tablet gets through the USB cable."""
+
+    def setUp(self):
+        key = patch.object(server, "_KEY", ["k" * 24])
+        key.start()
+        self.addCleanup(key.stop)
+        self.http = server.ThreadingHTTPServer(("127.0.0.1", 0), server.CableHandler)
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        self.addCleanup(self.http.server_close)
+        self.addCleanup(self.http.shutdown)
+
+    def ask(self, path, method="GET", key="k" * 24, body=None):
+        connection = http.client.HTTPConnection(*self.http.server_address, timeout=5)
+        try:
+            connection.request(method, path, body, {"X-Glitch-Key": key} if key else {})
+            reply = connection.getresponse()
+            return reply.status, reply.read()
+        finally:
+            connection.close()
+
+    def test_state_with_the_key(self):
+        status, body = self.ask("/state")
+        self.assertEqual(status, 200)
+        self.assertIn("cards", json.loads(body))
+        self.assertIn("cues", json.loads(body))
+
+    def test_nothing_without_the_key(self):
+        for key in (None, "x" * 24):
+            self.assertEqual(self.ask("/state", key=key)[0], 403)
+            self.assertEqual(self.ask("/answer", "POST", key, "{}")[0], 403)
+
+    def test_the_tablet_is_not_this_pc(self):
+        self.assertEqual(self.ask("/ask/1")[0], 404)
+        for path in ("/ask", "/event"):
+            self.assertEqual(self.ask(path, "POST", body="{}")[0], 403)
+
+    def test_an_answer_reaches_the_pc(self):
+        with patch.object(server, "answer", return_value=None) as answer, \
+                patch.object(server, "saved_after", lambda run: run()), \
+                patch.object(server, "write_log"):
+            self.assertEqual(self.ask("/answer", "POST", body='{"id": "7"}')[0], 200)
+        answer.assert_called_once_with({"id": "7"})
+
+    def raw(self, size):
+        """A whole answer with a body of that size, as it goes through the wire."""
+        class Wire(list):
+            write = list.append
+
+        handler = server.CableHandler.__new__(server.CableHandler)
+        handler.wfile, handler.request_version, handler.requestline = Wire(), "HTTP/1.1", ""
+        handler._send(200, bytes(size), "image/png")
+        return handler.wfile
+
+    def test_no_answer_hangs_adb(self):
+        for size in list(range(0, 8000, 7)) + list(range(3000, 3700)):
+            pieces = self.raw(size)
+            self.assertTrue(b"".join(pieces).endswith(b"\r\n\r\n" + bytes(size)))
+            waiting = 0
+            for piece in pieces:
+                self.assertEqual(len(piece) % 512, 1)
+                waiting += len(piece)
+                self.assertNotEqual(waiting % 4096 % 512, 0)
+
+    def test_what_does_not_fit_goes_through_wifi(self):
+        self.assertIn(b" 200 ", self.raw(30000)[0])
+        self.assertIn(b" 503 ", self.raw(server.monitor.WINDOW)[0])
+
+    def test_a_malformed_request_is_padded_too(self):
+        with socket.create_connection(self.http.server_address, timeout=5) as sock:
+            sock.sendall(b"what\r\n\r\n")
+            got = b""
+            while data := sock.recv(4096):
+                got += data
+        self.assertEqual(len(got) % 512, 1)
 
 
 class StrayCloseTests(unittest.TestCase):

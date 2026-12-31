@@ -4,6 +4,7 @@ The picture is the virtual monitor's, which is on the desktop only while the tab
 Without that driver, or with --output, it copies a corner of a real monitor.
 
 The tablet reaches 127.0.0.1:4750 through `adb reverse`, so this never listens on the network.
+The same tunnel carries the port where server.py answers the tablet through the cable.
 """
 import argparse
 import ctypes
@@ -215,11 +216,16 @@ class Stats:
         return delays, skipped
 
 
+def padding(size):
+    """How many bytes to add to this many so that, sent in pieces, none hangs the connection."""
+    left = size % PIECE
+    return (1 - left) % USB_PACKET if left else 0
+
+
 def packet(data=b"", number=0, config=False):
     """Length, frame number, whether it is the configuration, padding; the data; the padding."""
-    left = (struct.calcsize(">IIBH") + len(data)) % PIECE
-    padding = (1 - left) % USB_PACKET if left else 0
-    return struct.pack(">IIBH", len(data), number, config, padding) + data + bytes(padding)
+    extra = padding(struct.calcsize(">IIBH") + len(data))
+    return struct.pack(">IIBH", len(data), number, config, extra) + data + bytes(extra)
 
 
 class Pipe:
@@ -461,7 +467,11 @@ def device_lists(sock):
         yield stream.read(int(size, 16)).decode("utf-8", "replace")
 
 
-def keep_tunnel(path):
+def open_tunnel(path, transport, ports):
+    return all(adb(path, "-t", transport, "reverse", f"tcp:{port}", f"tcp:{port}") for port in ports)
+
+
+def keep_tunnel(path, ports):
     """Opens the cable tunnel on every new connection, and logs each cut.
 
     Never ask the tablet with `adb reverse --list`: with a tunnel open, Android 5.0.2's adbd crashes."""
@@ -486,7 +496,7 @@ def keep_tunnel(path):
                         hang_up()
                     current, since = None, time.time()
                     for _ in range(3 if found else 0):
-                        if adb(path, "-t", found, "reverse", f"tcp:{PORT}", f"tcp:{PORT}"):
+                        if open_tunnel(path, found, ports):
                             current = found
                             say("cable: conectado")
                             break
@@ -503,9 +513,7 @@ def keep_tunnel(path):
         time.sleep(pause)
 
 
-def listen(options, key, path, on_show=None):
-    server = socket.create_server(("127.0.0.1", PORT))
-    threading.Thread(target=keep_tunnel, args=(path,), name="monitor-cable", daemon=True).start()
+def listen(server, options, key, on_show=None):
     say(f"esperando a la tablet en 127.0.0.1:{PORT}")
     # Windows brings the virtual monitor back at startup.
     unplug()
@@ -518,20 +526,27 @@ def listen(options, key, path, on_show=None):
                 say(f"conexión perdida: {error}")
 
 
-def start(key, on_show=None):
-    """With Glitch's server. Without adb or ffmpeg there is just no extra monitor."""
+def start(key, on_show=None, ports=()):
+    """With Glitch's server, whose ports for the cable go through the same tunnel. Without adb
+    there is only Wi-Fi, and without ffmpeg there is just no extra monitor."""
     path = find_adb()
-    if not path or not shutil.which("ffmpeg"):
-        say("monitor: falta adb o ffmpeg")
+    if not path:
+        say("cable: falta adb")
         return
-
-    def run():
+    server = None
+    if shutil.which("ffmpeg"):
         try:
-            listen(arguments([]), key.encode("utf-8"), path, on_show)
+            server = socket.create_server(("127.0.0.1", PORT))
         except OSError as error:
             say(f"monitor: {error}")
-
-    threading.Thread(target=run, name="monitor", daemon=True).start()
+    else:
+        say("monitor: falta ffmpeg")
+    if server:
+        ports = (*ports, PORT)
+        threading.Thread(target=listen, args=(server, arguments([]), key.encode("utf-8"), on_show),
+                         name="monitor", daemon=True).start()
+    if ports:
+        threading.Thread(target=keep_tunnel, args=(path, ports), name="cable", daemon=True).start()
 
 
 def arguments(argv=None):
@@ -552,7 +567,9 @@ def main():
     if len(key) < 16 or not path or not shutil.which("ffmpeg"):
         say("falta la clave, adb o ffmpeg")
         return 1
-    listen(options, key, path)
+    server = socket.create_server(("127.0.0.1", PORT))
+    threading.Thread(target=keep_tunnel, args=(path, (PORT,)), name="cable", daemon=True).start()
+    listen(server, options, key)
 
 
 if __name__ == "__main__":

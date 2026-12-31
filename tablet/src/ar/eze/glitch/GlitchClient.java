@@ -105,12 +105,12 @@ final class GlitchClient {
             @Override
             public void run() {
                 try {
-                    String pc = current.current();
+                    String base = current.base();
                     String key = current.key();
-                    if (!GlitchHost.valid(pc) || key.length() == 0) {
+                    if (base == null || key.length() == 0) {
                         return;
                     }
-                    byte[] data = get(pc, key, "/apps", 4000);
+                    byte[] data = get(base, key, "/apps", 4000);
                     if (data == null) {
                         return;
                     }
@@ -138,7 +138,7 @@ final class GlitchClient {
                         if (failed != null && now - failed < 60000) {
                             continue;
                         }
-                        byte[] png = get(pc, key, "/app-icon/" + task.icon, 1500);
+                        byte[] png = get(base, key, "/app-icon/" + task.icon, 1500);
                         android.graphics.Bitmap bitmap = png == null ? null
                                 : android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length);
                         if (bitmap == null) {
@@ -157,10 +157,10 @@ final class GlitchClient {
         });
     }
 
-    private static byte[] get(String pc, String key, String path, int timeout) {
+    private static byte[] get(String base, String key, String path, int timeout) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL("http://" + pc + ":4747" + path).openConnection();
+            connection = (HttpURLConnection) new URL(base + path).openConnection();
             connection.setConnectTimeout(1500);
             connection.setReadTimeout(timeout);
             connection.setUseCaches(false);
@@ -199,15 +199,15 @@ final class GlitchClient {
         worker.post(new Runnable() {
             @Override
             public void run() {
-                String pc = current.current();
+                String base = current.base();
                 String key = current.key();
-                if (!GlitchHost.valid(pc) || key.length() == 0) {
+                if (base == null || key.length() == 0) {
                     finish(done, false, "no pc");
                     return;
                 }
                 HttpURLConnection connection = null;
                 try {
-                    connection = (HttpURLConnection) new URL("http://" + pc + ":4747" + path).openConnection();
+                    connection = (HttpURLConnection) new URL(base + path).openConnection();
                     connection.setConnectTimeout(1500);
                     // Bringing a window forward can take a moment on the PC.
                     connection.setReadTimeout(4000);

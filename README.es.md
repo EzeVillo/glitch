@@ -22,12 +22,12 @@ Una mascota que vive en una tablet vieja al lado de la PC y muestra qué están 
 ## Cómo funciona
 
 ```text
-agente ──hook──> report.py / ask.py ──> server.py (PC, puerto 4747) <──Wi-Fi── app de la tablet
+agente ──hook──> report.py / ask.py ──> server.py (PC, puerto 4747) <──USB o Wi-Fi── app de la tablet
 ```
 
 1. Cada agente ejecuta un hook por evento. `report.py` manda sólo metadatos del estado; `ask.py` espera la respuesta a un permiso.
 2. `server.py` junta las sesiones y decide qué mostrar. También lee los archivos locales de los agentes para detectar los turnos que terminan sin avisar por hook.
-3. La tablet consulta `/state` y dibuja la mascota. Encuentra la PC con un aviso UDP en el puerto 4748.
+3. La tablet consulta `/state` y dibuja la mascota. Con el cable USB conectado lo hace por ahí (puerto 4751, con `adb reverse`), y si no, por Wi-Fi: encuentra la PC con un aviso UDP en el puerto 4748. El cambio es solo, y vale para los estados, los sonidos, los permisos y los botones. Hace falta `adb` en la PC y la depuración USB permitida en la tablet.
 
 | Archivo | Para qué |
 | --- | --- |
@@ -97,6 +97,7 @@ Pensado para una red doméstica de confianza; no hay que exponerlo a internet.
 - Responder permisos, ver comandos y manejar la PC requiere la clave de `.glitch-key`.
 - Sin clave, cualquiera en la red puede leer el estado y el título de los chats en `/state`, y mandar eventos a `/event`.
 - El video del monitor extra va sólo por el cable USB: su puerto, el 4750, escucha en `127.0.0.1` y pide la clave. Los toques vuelven por ahí y sólo llegan a ese monitor.
+- Por el cable, los estados y permisos van por el 4751, que también escucha sólo en `127.0.0.1` y no contesta nada sin la clave.
 - La clave, los registros y el estado guardado están en `.gitignore`: contienen títulos de chats y otros datos locales.
 
 ## Tests

@@ -107,6 +107,35 @@ class PipeTest(unittest.TestCase):
                 pipe.send(b"x")
 
 
+class TunnelTest(unittest.TestCase):
+    def test_every_port_or_it_is_not_open(self):
+        opened = []
+
+        def adb(path, *args):
+            opened.append(args)
+            return args[-1] != "tcp:3"
+
+        with mock.patch.object(monitor, "adb", adb):
+            self.assertTrue(monitor.open_tunnel("adb", "7", (1, 2)))
+            self.assertFalse(monitor.open_tunnel("adb", "7", (1, 3)))
+        self.assertEqual(opened[1], ("-t", "7", "reverse", "tcp:2", "tcp:2"))
+
+    def start(self, ffmpeg, ports):
+        with mock.patch.object(monitor, "find_adb", lambda: "adb"), \
+                mock.patch.object(monitor.shutil, "which", lambda name: ffmpeg), \
+                mock.patch.object(monitor, "say", lambda text: None), \
+                mock.patch.object(monitor.socket, "create_server"), \
+                mock.patch.object(monitor, "listen"), \
+                mock.patch.object(monitor, "keep_tunnel") as tunnel:
+            monitor.start("k" * 20, ports=ports)
+            return tunnel.call_args and tunnel.call_args[0][1]
+
+    def test_the_cable_does_not_need_the_extra_monitor(self):
+        self.assertEqual(self.start("ffmpeg", (4751,)), (4751, monitor.PORT))
+        self.assertEqual(self.start(None, (4751,)), (4751,))
+        self.assertIsNone(self.start(None, ()))
+
+
 class LockTest(unittest.TestCase):
     def test_the_lock_screen_counts_before_a_key_is_pressed(self):
         with mock.patch.object(monitor, "session_locked", lambda: True):

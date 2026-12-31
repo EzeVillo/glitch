@@ -2,13 +2,21 @@ package ar.eze.glitch;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 
+/** Where the PC is: through the USB cable while it answers there, or through Wi-Fi. */
 final class GlitchHost {
+    /** adb listens here for the PC while the cable is connected. */
+    static final String CABLE = "http://127.0.0.1:4751";
+    private static final long CABLE_RETRY_MS = 2000;
+
     private final Context context;
+    private volatile boolean cable;
+    private volatile long cableTriedAt;
     private volatile String discovered = "";
     private long fileReadAt;
     private String fileHost = "";
@@ -19,7 +27,33 @@ final class GlitchHost {
         this.context = context.getApplicationContext();
     }
 
-    String current() {
+    /** The address for anything but the state, whose polls find out which one works. An order
+     * is never repeated through the other one: the PC could obey it twice. Null if unknown. */
+    String base() {
+        return cable ? CABLE : wifi();
+    }
+
+    String wifi() {
+        String ip = current();
+        return valid(ip) ? "http://" + ip + ":4747" : null;
+    }
+
+    /** Whether to ask for the state through the cable: always while it works, and if not, every
+     * now and then. The PC does not talk there without the key. */
+    boolean tryCable() {
+        return key().length() > 0
+                && (cable || SystemClock.uptimeMillis() - cableTriedAt >= CABLE_RETRY_MS);
+    }
+
+    void cableAnswered(boolean answered) {
+        cableTriedAt = SystemClock.uptimeMillis();
+        if (cable != answered) {
+            cable = answered;
+            Log.i("Glitch", answered ? "through the cable" : "through Wi-Fi");
+        }
+    }
+
+    private String current() {
         if (discovered.length() > 0) {
             return discovered;
         }

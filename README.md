@@ -22,12 +22,12 @@ A pet that lives on an old tablet next to my PC and shows what my coding agents 
 ## How it works
 
 ```text
-agent ──hook──> report.py / ask.py ──> server.py (PC, port 4747) <──Wi-Fi── tablet app
+agent ──hook──> report.py / ask.py ──> server.py (PC, port 4747) <──USB or Wi-Fi── tablet app
 ```
 
 1. Each agent runs a hook on every event. `report.py` sends only status metadata; `ask.py` waits for the answer to a permission request.
 2. `server.py` gathers the sessions and decides what to show. It also reads the agents' local files to catch turns that end without notifying through a hook.
-3. The tablet polls `/state` and draws the pet. It finds the PC through a UDP broadcast on port 4748.
+3. The tablet polls `/state` and draws the pet. It finds the PC through a UDP broadcast on port 4748. With the USB cable connected it uses that instead (port 4751, with `adb reverse`), and goes back to Wi-Fi by itself without it. That covers states, sounds, permissions and buttons. It needs `adb` on the PC and USB debugging allowed on the tablet.
 
 | File | Purpose |
 | --- | --- |
@@ -97,6 +97,7 @@ Designed for a trusted home network; don't expose it to the internet.
 - Answering permission requests, seeing commands and controlling the PC require the key in `.glitch-key`.
 - Without the key, anyone on the network can read the status and chat titles at `/state`, and send events to `/event`.
 - The extra monitor's video only goes through the USB cable: its port, 4750, listens on `127.0.0.1` and asks for the key. Touches come back through it and only reach that monitor.
+- Over the cable, states and permissions go through 4751, which also listens only on `127.0.0.1` and answers nothing without the key.
 - The key, the logs and the saved state are in `.gitignore`: they contain chat titles and other local data.
 
 ## Tests

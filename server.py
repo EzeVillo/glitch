@@ -1,5 +1,6 @@
 """Glitch state bus. The tablet serves the page; this process reports state."""
 import hmac
+import io
 import json
 import os
 import secrets
@@ -28,6 +29,8 @@ from session_titles import AGENT_NAMES, native_title, short_title
 
 PORT = 4747
 DISCOVERY_PORT = 4748
+# For the tablet on the USB cable, through monitor.py's tunnel. 4750 is the extra monitor's.
+CABLE_PORT = 4751
 ROOT = Path(__file__).resolve().parent
 HTML = ROOT / "glitch.html"
 EVENT_LOG = ROOT / "events.log"
@@ -1440,6 +1443,64 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, b"{}", "application/json")
 
 
+class CableHandler(Handler):
+    """The tablet through the USB cable. It arrives from 127.0.0.1, but it is not this PC: it
+    gets nothing without the key, and never what is only for the hooks.
+
+    Every answer goes in the sizes that do not hang adb (see monitor.PIECE)."""
+    disable_nagle_algorithm = True
+
+    def _local(self):
+        return False
+
+    def _send(self, code, body, content_type):
+        wire, self.wfile = self.wfile, io.BytesIO()
+        try:
+            super()._send(code, body, content_type)
+            data = self.wfile.getvalue()
+        finally:
+            self.wfile = wire
+        head, end, rest = data.partition(b"\r\n\r\n")
+        head += b"\r\nX-Pad: "
+        extra = monitor.padding(len(head) + len(end) + len(rest))
+        data = head + b"0" * extra + end + rest
+        if len(data) > monitor.WINDOW:
+            # It would need the tablet to say what it received. It asks again through Wi-Fi.
+            self._send(503, "too large for the cable", "text/plain; charset=utf-8")
+            return
+        for at in range(0, len(data), monitor.PIECE):
+            wire.write(data[at:at + monitor.PIECE])
+
+    def send_error(self, code, message=None, explain=None):
+        self.close_connection = True
+        self._send(code, message or "error", "text/plain; charset=utf-8")
+
+    def do_GET(self):
+        if self._keyed():
+            super().do_GET()
+        else:
+            self._send(403, "forbidden", "text/plain; charset=utf-8")
+
+    def do_POST(self):
+        if self._keyed() and self.path in ("/answer", "/action"):
+            super().do_POST()
+        else:
+            # What it sent is still unread.
+            self.close_connection = True
+            self._send(403, "forbidden", "text/plain; charset=utf-8")
+
+
+def listen_cable():
+    """The ports to open in the cable's tunnel: without this one, the tablet stays on Wi-Fi."""
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", CABLE_PORT), CableHandler)
+    except OSError as exc:
+        say(f"glitch cable not bound: {exc}")
+        return ()
+    threading.Thread(target=server.serve_forever, name="cable-server", daemon=True).start()
+    return (CABLE_PORT,)
+
+
 _KEY = []
 
 
@@ -1514,7 +1575,7 @@ def main():
     threading.Thread(target=claude_interrupt_loop, name="claude-interrupts", daemon=True).start()
     threading.Thread(target=agent_exit_loop, name="agent-exit", daemon=True).start()
     threading.Thread(target=copilot_quota_loop, name="copilot-quota", daemon=True).start()
-    monitor.start(tablet_key(), release_prompts)
+    monitor.start(tablet_key(), release_prompts, listen_cable())
     say(f"glitch listening on 0.0.0.0:{PORT}")
     server.serve_forever()
     return 0

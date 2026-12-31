@@ -111,13 +111,21 @@ public class KioskService extends Service {
     }
 
     private boolean pull() {
-        String pc = host.current();
-        if (!GlitchHost.valid(pc)) {
-            return false;
+        if (host.tryCable()) {
+            boolean answered = pull(GlitchHost.CABLE);
+            host.cableAnswered(answered);
+            if (answered) {
+                return true;
+            }
         }
+        String wifi = host.wifi();
+        return wifi != null && pull(wifi);
+    }
+
+    private boolean pull(String base) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL("http://" + pc + ":4747/state").openConnection();
+            connection = (HttpURLConnection) new URL(base + "/state").openConnection();
             connection.setConnectTimeout(800);
             connection.setReadTimeout(800);
             connection.setUseCaches(false);
@@ -242,14 +250,14 @@ public class KioskService extends Service {
     }
 
     private android.graphics.Bitmap downloadIcon(String id) {
-        String pc = host.current();
+        String base = host.base();
         String key = host.key();
-        if (!GlitchHost.valid(pc) || key.length() == 0) {
+        if (base == null || key.length() == 0) {
             return null;
         }
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL("http://" + pc + ":4747/icon/" + id).openConnection();
+            connection = (HttpURLConnection) new URL(base + "/icon/" + id).openConnection();
             connection.setConnectTimeout(800);
             connection.setReadTimeout(1500);
             connection.setUseCaches(false);
