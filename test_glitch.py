@@ -1143,6 +1143,20 @@ class TabletPromptTests(unittest.TestCase):
             self.assertEqual(server.view()["state"], "attention")
         self.assertEqual(self.cards()[0]["tool"], "Te espera en la PC")
 
+    def test_as_a_monitor_the_tablet_only_sounds(self):
+        before = self.ask(session="before")["id"]
+        self.addCleanup(server.monitor.SHOWING.clear)
+        server.monitor.SHOWING.set()
+        server.release_prompts()
+        # What was waiting on the tablet goes back to the PC, and so does what comes next.
+        self.assertEqual(server.poll(before, 0)["status"], "skipped")
+        cues = len(server.CUES)
+        self.assertIn("skip", self.ask(session="after"))
+        self.assertEqual(self.cards(), [])
+        self.assertEqual(len(server.CUES), cues + 1)
+        server.monitor.SHOWING.clear()
+        self.assertTrue(self.cards())
+
     def test_permission_card_shows_the_command_and_answers_the_hook(self):
         prompt_id = self.ask()["id"]
         [card] = self.cards()

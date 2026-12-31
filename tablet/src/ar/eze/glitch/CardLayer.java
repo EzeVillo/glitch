@@ -94,6 +94,7 @@ final class CardLayer {
     private final ArrayList<LinkedHashSet<String>> picks = new ArrayList<>();
     private String pressed;
     private boolean downOnHit;
+    private MonitorView monitor;
     private boolean menuOpen;
     // The menu shows the apps the PC can open instead of its buttons.
     private boolean appsOpen;
@@ -134,6 +135,10 @@ final class CardLayer {
         ringPaint.setStrokeWidth(3.4f);
         ringText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         ringText.setTextAlign(Paint.Align.CENTER);
+    }
+
+    void setMonitor(MonitorView value) {
+        monitor = value;
     }
 
     /** Draws on the view's canvas: scale turns picture units into pixels. */
@@ -303,9 +308,9 @@ final class CardLayer {
             return;
         }
         float gap = 12f;
-        // Five labelled buttons, then a square one for silent mode.
-        float w = Math.min(130f, (screenW - 64f - 5f * gap - BUTTON_H) / 5f);
-        float total = 5f * w + 5f * gap + BUTTON_H;
+        // Five labelled buttons, then two square ones: the extra monitor and silent mode.
+        float w = Math.min(130f, (screenW - 40f - 6f * gap - 2f * BUTTON_H) / 5f);
+        float total = 5f * w + 6f * gap + 2f * BUTTON_H;
         float x = (screenW - total) / 2f;
         float y = screenH - 24f - BUTTON_H;
         box.set(x - 12f, y - 12f, x + total + 12f, y + BUTTON_H + 12f);
@@ -323,8 +328,25 @@ final class CardLayer {
                 STYLE_NEUTRAL, !away);
         boolean muted = Quiet.muted(view.getContext());
         float mx = x + 5f * (w + gap);
+        boolean showing = monitor != null && monitor.wanted();
+        button(canvas, "monitor", "", mx, y, BUTTON_H, BUTTON_H, showing ? STYLE_PICKED : STYLE_NEUTRAL, !away);
+        drawScreen(canvas, mx + BUTTON_H / 2f, y + BUTTON_H / 2f, showing ? INK : CREAM);
+        mx += BUTTON_H + gap;
         button(canvas, "mute", "", mx, y, BUTTON_H, BUTTON_H, muted ? STYLE_PICKED : STYLE_NEUTRAL, true);
         drawSpeaker(canvas, mx + BUTTON_H / 2f, y + BUTTON_H / 2f, 22f, muted ? INK : CREAM, muted);
+    }
+
+    /** A monitor on its stand. */
+    private void drawScreen(Canvas canvas, float cx, float cy, int color) {
+        panel.setStyle(Paint.Style.STROKE);
+        panel.setStrokeWidth(2f);
+        panel.setStrokeCap(Paint.Cap.ROUND);
+        panel.setColor(color);
+        box.set(cx - 11f, cy - 9f, cx + 11f, cy + 5f);
+        canvas.drawRoundRect(box, 2.5f, 2.5f, panel);
+        canvas.drawLine(cx, cy + 5f, cx, cy + 9f, panel);
+        canvas.drawLine(cx - 5f, cy + 9f, cx + 5f, cy + 9f, panel);
+        panel.setStrokeCap(Paint.Cap.BUTT);
     }
 
     /** A speaker: with waves when it sounds, with a cross when it is silent. */
@@ -1060,6 +1082,15 @@ final class CardLayer {
             menuOpen = false;
             PetModel.flash(on ? "Silencio activado" : "Sonido activado");
             view.announceForAccessibility(on ? "Silencio activado" : "Sonido activado");
+            return;
+        }
+        if ("monitor".equals(id)) {
+            menuOpen = false;
+            if (monitor != null) {
+                boolean on = !monitor.wanted();
+                monitor.turn(on);
+                PetModel.flash(on ? "Para apagarlo: tres dedos, 1 segundo" : "Monitor apagado");
+            }
             return;
         }
         if ("quotas".equals(id)) {

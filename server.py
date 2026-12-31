@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import chat_links
 import launcher
+import monitor
 import pc_actions
 import task_manager
 from copilot_quota import copilot_quota
@@ -682,7 +683,7 @@ def ask(payload):
     if tool in QUIET_TOOLS:
         return {"skip": "housekeeping tool"}
     with LOCK:
-        at_pc = source in WAIT_FOR_PC_SOURCES and someone_at_pc(time.time())
+        at_pc = source in WAIT_FOR_PC_SOURCES and (monitor.SHOWING.is_set() or someone_at_pc(time.time()))
     if at_pc:
         # The agent asks at the PC, unless it approves by itself: wait and see.
         timer = threading.Timer(LATE_ATTENTION, late_attention, ({**payload, "event": "PermissionRequest"}, time.time()))
@@ -690,6 +691,9 @@ def ask(payload):
         timer.start()
         return {"skip": "someone is at the PC"}
     on_event({**payload, "event": "PermissionRequest"})
+    if monitor.SHOWING.is_set():
+        # Only the sound: the agent asks at the PC.
+        return {"skip": "the tablet is a monitor"}
     with LOCK:
         now = time.time()
         sid = session_key(payload)
@@ -712,6 +716,14 @@ def ask(payload):
         )
         CHANGED.notify_all()
         return {"id": prompt_id}
+
+
+def release_prompts():
+    """The tablet became a monitor: what was waiting there goes back to the PC."""
+    with LOCK:
+        for prompt in PROMPTS.pending():
+            PROMPTS.finish(prompt, "skipped", now=time.time())
+        CHANGED.notify_all()
 
 
 def watch_slow_prompt(payload):
@@ -956,6 +968,8 @@ def action(body):
 
 def cards(now):
     """What the tablet must answer or know, oldest first. Call with LOCK held."""
+    if monitor.SHOWING.is_set():
+        return []
     result = []
     pending = PROMPTS.pending()
     asking = {prompt["sid"] for prompt in pending}
@@ -1500,6 +1514,7 @@ def main():
     threading.Thread(target=claude_interrupt_loop, name="claude-interrupts", daemon=True).start()
     threading.Thread(target=agent_exit_loop, name="agent-exit", daemon=True).start()
     threading.Thread(target=copilot_quota_loop, name="copilot-quota", daemon=True).start()
+    monitor.start(tablet_key(), release_prompts)
     say(f"glitch listening on 0.0.0.0:{PORT}")
     server.serve_forever()
     return 0

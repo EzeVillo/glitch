@@ -11,3 +11,4 @@ glitch-state.json
 glitch-state.tmp
 pending-events.jsonl
 pending-events.replaying
+monitor-position.json
